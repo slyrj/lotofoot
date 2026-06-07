@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <h1>⚽ Prochains Matchs</h1>
+        <p class="page-sub">Analyse IA des 3 prochains jours · {{ total }} matchs en base</p>
+    </div>
+    <a href="/top-pronostics" class="btn-top">🎯 Top Pronostics IA</a>
+</div>
+
+<!-- Sélecteur IA -->
+<div class="ai-selector-card">
+    <span class="ai-selector-label">🤖 IA active :</span>
+    <div class="ai-selector">
+        {% for p in providers %}
+        <input type="radio" class="ai-option" name="ai" id="ai-{{ p }}" value="{{ p }}"
+               {% if provider == p %}checked{% endif %}
+               onchange="setProvider('{{ p }}')">
+        <label for="ai-{{ p }}" class="ai-label ai-{{ p }}">
+            <span class="ai-dot"></span>
+            {% if p == 'mistral' %}🟠 Mistral{% elif p == 'claude' %}🟣 Claude{% else %}🟢 GPT-4{% endif %}
+        </label>
+        {% endfor %}
+    </div>
+    {% if predictions_ok > 0 %}
+    <div class="stats-mini">
+        ✅ {{ predictions_ok }} prédictions · 🎯 {{ taux }}% réussite
+    </div>
+    {% endif %}
+</div>
+
+{% if matchs_par_jour %}
+    {% for day, matchs in matchs_par_jour.items() %}
+    <div class="day-section">
+        <div class="day-header">
+            📅 {% if day == today %}Aujourd'hui{% elif day == days[1] %}Demain{% else %}{{ day }}{% endif %}
+            <span class="day-count">{{ matchs|length }} match{{ 'es' if matchs|length > 1 else '' }}</span>
+        </div>
+
+        <div class="matchs-grid">
+            {% for match in matchs %}
+            <div class="match-card {% if match.prediction_faite %}predicted{% endif %}">
+                <div class="match-competition">{{ match.competition }}</div>
+
+                <div class="match-teams">
+                    <div class="team team-home">
+                        {% if match.equipe_dom_logo %}
+                        <img src="{{ match.equipe_dom_logo }}" alt="" class="team-logo">
+                        {% endif %}
+                        <span class="team-name">{{ match.equipe_dom }}</span>
+                        {% if match.rang_dom %}<span class="team-rank">{{ match.rang_dom }}e</span>{% endif %}
+                    </div>
+
+                    <div class="match-center">
+                        <div class="match-vs">VS</div>
+                        <div class="match-heure">{{ match.heure or '?' }}</div>
+                        {% if match.prediction_faite and match.prediction_resultat %}
+                        <div class="match-pred pred-{{ match.prediction_resultat }}">
+                            {{ match.prediction_resultat }}
+                            {% if match.prediction_score %}<br><small>{{ match.prediction_score }}</small>{% endif %}
+                        </div>
+                        <div class="pred-conf">{{ match.prediction_confiance|int }}%</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="team team-away">
+                        {% if match.equipe_ext_logo %}
+                        <img src="{{ match.equipe_ext_logo }}" alt="" class="team-logo">
+                        {% endif %}
+                        <span class="team-name">{{ match.equipe_ext }}</span>
+                        {% if match.rang_ext %}<span class="team-rank">{{ match.rang_ext }}e</span>{% endif %}
+                    </div>
+                </div>
+
+                {% if match.forme_dom or match.forme_ext %}
+                <div class="match-formes">
+                    <span class="forme-label">Forme :</span>
+                    <span class="forme-str">{{ match.forme_dom or '—' }}</span>
+                    <span class="forme-sep">|</span>
+                    <span class="forme-str">{{ match.forme_ext or '—' }}</span>
+                </div>
+                {% endif %}
+
+                <div class="match-actions">
+                    <a href="/match/{{ match.id }}" class="btn-detail">📊 Détail</a>
+                    <button class="btn-predict" onclick="predictMatch({{ match.id }}, this)">
+                        {% if match.prediction_faite %}🔄 Reanalyser{% else %}🤖 Analyser{% endif %}
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon">⚽</div>
+    <h3>Aucun match trouvé</h3>
+    <p>Cliquez sur <strong>Sync</strong> pour récupérer les prochains matchs.</p>
+    <p class="hint">💡 Sans clé API, des données de démonstration sont chargées automatiquement.</p>
+</div>
+{% endif %}
+
+<script>
+async function predictMatch(id, btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Analyse...';
+    try {
+        const r = await fetch(`/predict/${id}`, {method:'POST'});
+        const d = await r.json();
+        if (d.erreur) { showToast(d.erreur, 'error'); return; }
+        showToast(`${d.resultat} · ${d.score_predit} · confiance ${d.confiance}%`, 'success');
+        setTimeout(() => location.reload(), 1500);
+    } catch(e) {
+        showToast('Erreur analyse', 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🤖 Analyser';
+    }
+}
+</script>
+{% endblock %}

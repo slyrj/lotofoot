@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚽</text></svg>">
+</head>
+<body>
+<header class="header">
+    <div class="header-inner">
+        <a href="/" class="logo">
+            <span class="logo-icon">⚽</span>
+            <span class="logo-text">LotoFoot</span>
+            <span class="logo-badge">IA</span>
+        </a>
+        <nav class="nav">
+            <a href="/" class="nav-link">🏠 Matchs</a>
+            <a href="/top-pronostics" class="nav-link">🎯 Top Pronos</a>
+            <button class="btn-sync" onclick="syncMatchs()">🔄 Sync</button>
+        </nav>
+    </div>
+</header>
+
+<main class="main">
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+    ⚠️ Pronostics générés par IA à titre informatif. Jouez responsable. | LotoFoot IA
+</footer>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+async function syncMatchs() {
+    const btn = document.querySelector('.btn-sync');
+    btn.disabled = true; btn.textContent = '⏳ Sync...';
+    try {
+        const r = await fetch('/sync', {method:'POST'});
+        const d = await r.json();
+        showToast(d.message, d.status === 'ok' ? 'success' : 'error');
+        if (d.status === 'ok') setTimeout(() => location.reload(), 1200);
+    } catch(e) { showToast('Erreur sync', 'error'); }
+    finally { btn.disabled = false; btn.textContent = '🔄 Sync'; }
+}
+
+function showToast(msg, type='info') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `toast toast-${type}`;
+    setTimeout(() => t.className = 'toast hidden', 3500);
+}
+
+async function setProvider(prov) {
+    await fetch('/set-provider', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({provider: prov})
+    });
+    location.reload();
+}
+</script>
+</body>
+</html>

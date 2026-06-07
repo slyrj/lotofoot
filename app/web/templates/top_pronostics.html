@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="page-header">
+    <a href="/" class="back-link">← Retour</a>
+    <h1>🎯 Top Pronostics IA</h1>
+    <p class="page-sub">Matchs avec confiance ≥ {{ seuil }}% · triés du plus sûr au moins sûr</p>
+</div>
+
+{% if top %}
+<div class="top-grid">
+    {% for item in top %}
+    <div class="top-card conf-{{ 'high' if item.prediction.confiance >= 75 else 'mid' if item.prediction.confiance >= 55 else 'low' }}">
+        <div class="top-card-header">
+            <span class="top-competition">{{ item.match.competition }}</span>
+            <span class="badge-confiance {% if item.prediction.confiance >= 75 %}conf-high{% elif item.prediction.confiance >= 55 %}conf-mid{% else %}conf-low{% endif %}">
+                {{ item.prediction.confiance|int }}% confiance
+            </span>
+        </div>
+
+        <div class="top-teams">
+            <strong>{{ item.match.equipe_dom }}</strong>
+            <span class="vs-sep">vs</span>
+            <strong>{{ item.match.equipe_ext }}</strong>
+        </div>
+
+        <div class="top-pred pred-{{ item.prediction.resultat }}">
+            {% if item.prediction.resultat == '1' %}🏆 {{ item.match.equipe_dom }}
+            {% elif item.prediction.resultat == 'N' %}🤝 Match Nul
+            {% else %}🏆 {{ item.match.equipe_ext }}{% endif %}
+            {% if item.prediction.score_predit %}· {{ item.prediction.score_predit }}{% endif %}
+        </div>
+
+        {% if item.prediction.conseil %}
+        <div class="top-conseil">💡 {{ item.prediction.conseil }}</div>
+        {% endif %}
+
+        <div class="top-meta">
+            📅 {{ item.match.date_match }} {{ item.match.heure }}
+        </div>
+
+        <a href="/match/{{ item.match.id }}" class="btn-detail">Voir le détail →</a>
+    </div>
+    {% endfor %}
+</div>
+
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon">🎯</div>
+    <h3>Aucun pronostic confiant pour l'instant</h3>
+    <p>Retournez sur la page principale et cliquez <strong>Analyser</strong> sur les matchs.</p>
+    <a href="/" class="btn-top">⚽ Voir les matchs</a>
+</div>
+{% endif %}
+
+<div class="disclaimer">⚠️ Pronostics IA à titre informatif uniquement. Jouez responsable.</div>
+{% endblock %}

@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="page-header">
+    <a href="/" class="back-link">← Retour</a>
+    <h1>{{ match.equipe_dom }} <span class="vs-sep">vs</span> {{ match.equipe_ext }}</h1>
+    <div class="course-info-bar">
+        <span>🏆 {{ match.competition }}</span>
+        <span>📅 {{ match.date_match }} {{ match.heure }}</span>
+        {% if match.stade %}<span>🏟️ {{ match.stade }}</span>{% endif %}
+    </div>
+</div>
+
+<!-- Prédiction IA -->
+{% if prediction %}
+<div class="card card-ia">
+    <div class="card-title">
+        🤖 Prédiction IA
+        <span class="badge-confiance {% if prediction.confiance >= 75 %}conf-high{% elif prediction.confiance >= 55 %}conf-mid{% else %}conf-low{% endif %}">
+            {{ prediction.confiance }}% confiance
+        </span>
+        {% if prediction.provider %}
+        <span class="badge-provider badge-{{ prediction.provider }}">{{ prediction.provider }}</span>
+        {% endif %}
+    </div>
+
+    <div class="prediction-big">
+        <div class="pred-result pred-{{ prediction.resultat }}">
+            {% if prediction.resultat == '1' %}
+                🏆 {{ match.equipe_dom }} GAGNE
+            {% elif prediction.resultat == 'N' %}
+                🤝 MATCH NUL
+            {% else %}
+                🏆 {{ match.equipe_ext }} GAGNE
+            {% endif %}
+        </div>
+        {% if prediction.score_predit %}
+        <div class="pred-score-big">Score prédit : {{ prediction.score_predit }}</div>
+        {% endif %}
+    </div>
+
+    {% if prediction.analyse_dom %}
+    <div class="ia-section"><strong>🏠 {{ match.equipe_dom }} :</strong> {{ prediction.analyse_dom }}</div>
+    {% endif %}
+    {% if prediction.analyse_ext %}
+    <div class="ia-section"><strong>✈️ {{ match.equipe_ext }} :</strong> {{ prediction.analyse_ext }}</div>
+    {% endif %}
+    {% if prediction.facteur_cle %}
+    <div class="ia-section"><strong>⚡ Facteur clé :</strong> {{ prediction.facteur_cle }}</div>
+    {% endif %}
+    {% if prediction.conseil %}
+    <div class="ia-section ia-conseil"><strong>💡 Conseil :</strong> {{ prediction.conseil }}</div>
+    {% endif %}
+</div>
+{% else %}
+<div class="card">
+    <p class="empty-msg">Aucune analyse IA encore. Cliquez sur Analyser.</p>
+    <button class="btn-predict" onclick="predictMatch({{ match.id }}, this)">🤖 Analyser ce match</button>
+</div>
+{% endif %}
+
+<!-- Stats comparatives -->
+<div class="card">
+    <div class="card-title">📊 Comparaison des équipes</div>
+    <div class="compare-grid">
+        <div class="compare-col">
+            <div class="compare-team">{{ match.equipe_dom }}</div>
+            <div class="compare-stat-val">{{ match.rang_dom or '—' }}e</div>
+            <div class="compare-stat-val">{{ match.points_dom or '—' }} pts</div>
+            <div class="compare-stat-val green">{{ match.buts_marques_dom or '—' }}</div>
+            <div class="compare-stat-val red">{{ match.buts_encaisses_dom or '—' }}</div>
+            <div class="compare-stat-val">
+                {% if match.forme_dom %}
+                {% for c in match.forme_dom %}
+                <span class="forme-badge forme-{{ c }}">{{ c }}</span>
+                {% endfor %}
+                {% else %}—{% endif %}
+            </div>
+        </div>
+        <div class="compare-labels">
+            <div class="compare-label-title">Stat</div>
+            <div class="compare-label">Classement</div>
+            <div class="compare-label">Points</div>
+            <div class="compare-label">Buts/match ⬆</div>
+            <div class="compare-label">Buts/match ⬇</div>
+            <div class="compare-label">Forme récente</div>
+        </div>
+        <div class="compare-col">
+            <div class="compare-team">{{ match.equipe_ext }}</div>
+            <div class="compare-stat-val">{{ match.rang_ext or '—' }}e</div>
+            <div class="compare-stat-val">{{ match.points_ext or '—' }} pts</div>
+            <div class="compare-stat-val green">{{ match.buts_marques_ext or '—' }}</div>
+            <div class="compare-stat-val red">{{ match.buts_encaisses_ext or '—' }}</div>
+            <div class="compare-stat-val">
+                {% if match.forme_ext %}
+                {% for c in match.forme_ext %}
+                <span class="forme-badge forme-{{ c }}">{{ c }}</span>
+                {% endfor %}
+                {% else %}—{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cotes -->
+{% if match.cote_1 %}
+<div class="card">
+    <div class="card-title">💰 Cotes bookmaker</div>
+    <div class="cotes-grid">
+        <div class="cote-item">
+            <div class="cote-label">1 — {{ match.equipe_dom }}</div>
+            <div class="cote-val">{{ match.cote_1 }}</div>
+        </div>
+        <div class="cote-item cote-n">
+            <div class="cote-label">N — Nul</div>
+            <div class="cote-val">{{ match.cote_n }}</div>
+        </div>
+        <div class="cote-item">
+            <div class="cote-label">2 — {{ match.equipe_ext }}</div>
+            <div class="cote-val">{{ match.cote_2 }}</div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<button class="btn-predict full-btn" onclick="predictMatch({{ match.id }}, this)">
+    🔄 {% if prediction %}Reanalyser{% else %}Analyser{% endif %} avec {{ provider }}
+</button>
+
+<div class="disclaimer">⚠️ Pronostics IA à titre informatif uniquement. Jouez responsable.</div>
+
+<script>
+async function predictMatch(id, btn) {
+    btn.disabled = true; btn.textContent = '⏳ Analyse en cours...';
+    try {
+        const r = await fetch(`/predict/${id}`, {method:'POST'});
+        const d = await r.json();
+        if (d.erreur) { showToast(d.erreur, 'error'); return; }
+        showToast('Analyse terminée !', 'success');
+        setTimeout(() => location.reload(), 1000);
+    } catch(e) { showToast('Erreur', 'error'); }
+    finally { btn.disabled = false; btn.textContent = '🔄 Analyser'; }
+}
+</script>
+{% endblock %}
